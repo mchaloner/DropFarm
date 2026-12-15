@@ -1,6 +1,6 @@
 # Dropfarm
 
-A small Deadline-style render farm for **Houdini + Redshift**, **After Effects** and **Cinema 4D**, for studios whose files live on Dropbox, Google Drive or a NAS. Plain Python 3.8+, nothing to install beyond Python (Houdini's own Python is used where Houdini is installed).
+A web based render farm for **Houdini + Redshift**, **After Effects** and **Cinema 4D**, for studios whose files live on Dropbox, Google Drive or a NAS. Plain Python 3.8+, nothing to install beyond Python (Houdini's own Python is used where Houdini is installed).
 
 - **Manager:** job queue and a web monitor (`http://<manager>:8090`)
 - **Workers:** one per render machine, Mac or Windows
