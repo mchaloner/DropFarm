@@ -1,0 +1,18 @@
+{
+  "_comment": "Shared settings for every machine. setup writes dropfarm.json from this file; to set up by hand, copy it to dropfarm.json in this folder. Per-machine overrides go in ~/.dropfarm/config.json (see config.example.json).",
+  "manager_url": "http://localhost:8090",
+  "manager_port": 8090,
+  "dropbox_account": "personal",
+  "default_priority": 50,
+  "default_chunk_size": 0,
+  "task_target_minutes": 15,
+  "max_task_retries": 3,
+  "sync_timeout_minutes": 15,
+  "frame_timeout_minutes": 60,
+  "default_existing_frames": "overwrite",
+  "snapshot_scene": true,
+  "auto_shutdown": false,
+  "auto_shutdown_window": "01:00-06:00",
+  "auto_shutdown_idle_minutes": 20,
+  "workday_hours": "06:00-20:00"
+}

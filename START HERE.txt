@@ -1,0 +1,18 @@
+Dropfarm 1.2.0 - a small render farm for Houdini + Redshift, After Effects and Cinema 4D
+
+1. Run setup once, on the first machine (ideally the one that will run the manager):
+     Windows:  double-click setup.bat
+     Mac:      double-click setup.command  (the first time: right-click > Open)
+   It asks where to put the DROPFARM folder - in Dropbox, Google Drive or a NAS that
+   all your machines share - copies it there and writes its settings.
+
+2. On each render machine, wait for that folder to sync (or connect the NAS), then
+   double-click start_worker.bat / start_worker.command inside it.
+
+3. Open the web monitor at the address setup showed you, e.g. http://192.168.1.20:8090
+
+Full instructions: DROPFARM/README.md
+You need Python 3.8+ (Houdini's own Python is used if Houdini is installed).
+Keep the manager on your local network - it has no login.
+
+Released under the MIT License - see LICENSE. Copyright (c) 2026 Marcus Chaloner.

@@ -1,0 +1,7 @@
+# Per-install settings: setup writes this, and it holds each farm's manager address
+DROPFARM/dropfarm.json
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+dropfarm_snapshots/

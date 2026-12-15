@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<menuDocument>
+  <menu>
+    <separatorItem/>
+    <scriptItem id="dropfarm_submit_rop">
+      <label>Submit to Dropfarm...</label>
+      <context>
+        <expression><![CDATA[
+import hou
+return isinstance(kwargs["node"], hou.RopNode)
+]]></expression>
+      </context>
+      <scriptCode><![CDATA[
+import dropfarm_submit
+dropfarm_submit.submit([kwargs["node"]])
+]]></scriptCode>
+    </scriptItem>
+  </menu>
+</menuDocument>

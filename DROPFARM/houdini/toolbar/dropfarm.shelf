@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<shelfDocument>
+  <toolshelf name="dropfarm" label="Dropfarm">
+    <memberTool name="dropfarm_submit"/>
+    <memberTool name="dropfarm_monitor"/>
+  </toolshelf>
+
+  <tool name="dropfarm_submit" label="Submit to Farm" icon="ROP_redshift">
+    <script scriptType="python"><![CDATA[
+import dropfarm_submit
+dropfarm_submit.submit()
+]]></script>
+  </tool>
+
+  <tool name="dropfarm_monitor" label="Farm Monitor" icon="BUTTONS_list_info">
+    <script scriptType="python"><![CDATA[
+import dropfarm_submit
+dropfarm_submit.open_monitor()
+]]></script>
+  </tool>
+</shelfDocument>

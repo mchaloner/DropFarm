@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dropfarm Monitor</title>
+<style>
+:root{
+  --bg:#111315; --panel:#181b1e; --panel2:#1e2226; --line:#2a2f35; --text:#d9dde2; --dim:#8a939d; --faint:#5c646d;
+  --accent:#e8763a; --blue:#4c9bf0; --green:#4cc38a; --red:#ef5b5b; --amber:#e6b84a; --purple:#a98bf0; --sel:#24384f;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:13px/1.35 -apple-system, "Segoe UI", system-ui, sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:18px;padding:0 14px;height:46px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+.brand{font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:2px;background:var(--accent);display:inline-block;transform:rotate(45deg)}
+.stats{display:flex;gap:16px;color:var(--dim);font-size:12px}
+.stats b{color:var(--text);font-variant-numeric:tabular-nums}
+.spacer{flex:1}
+.conn{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px}
+.conn::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green)}
+.conn.down::before{background:var(--red)}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:#3d444c;background:#252a2f}
+button.primary{background:var(--accent);border-color:var(--accent);color:#1a0d05;font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button:disabled{opacity:.4;cursor:default}
+main{flex:1;display:grid;grid-template-rows:minmax(160px,1.15fr) minmax(140px,1fr);grid-template-columns:1fr 1.35fr;gap:1px;background:var(--line);min-height:0}
+.panel{background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
+.jobs{grid-column:1 / 3}
+.ptitle{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);min-height:38px;flex:none}
+.ptitle h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);margin:0 8px 0 0;font-weight:600}
+.ptitle .sub{color:var(--faint);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptitle input[type=search]{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:5px;padding:4px 8px;font:inherit;width:180px}
+.ptitle label{color:var(--dim);font-size:12px;display:flex;gap:5px;align-items:center;white-space:nowrap}
+.scroll{overflow:auto;flex:1}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--panel2);color:var(--dim);font-weight:500;text-align:left;padding:5px 8px;font-size:11.5px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
+td{padding:4px 8px;border-bottom:1px solid #20252a;white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+tbody tr{cursor:default}
+tbody tr:hover{background:#1d2227}
+tbody tr.sel{background:var(--sel)}
+td.num{text-align:right}
+td.mono{font-family:var(--mono);font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.s-rendering::before{background:var(--blue);box-shadow:0 0 0 3px #4c9bf033}
+.s-completed::before{background:var(--green)}
+.s-failed::before{background:var(--red)}
+.s-suspended::before{background:var(--amber)}
+.s-pending::before{background:var(--purple)}
+.s-idle::before{background:var(--green)}
+.s-offline::before{background:#444b53}
+.s-disabled::before{background:var(--amber)}
+.s-queued::before{background:#7c8792}
+.s-offline,.s-disabled{color:var(--dim)}
+.bar{position:relative;width:150px;height:14px;background:#262b30;border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle}
+.bar span{position:absolute;inset:0 auto 0 0;background:var(--blue)}
+.bar.done span{background:var(--green)}
+.bar.err span{background:var(--red)}
+.bar em{position:absolute;inset:0;font-style:normal;font-size:10.5px;line-height:14px;text-align:center;color:#fff;text-shadow:0 1px 1px #0008}
+.err{color:var(--red)}
+.dim{color:var(--dim)}
+.empty{padding:28px;text-align:center;color:var(--faint)}
+#ctx{position:fixed;display:none;min-width:200px;background:#20252a;border:1px solid #363d45;border-radius:7px;padding:4px;box-shadow:0 10px 30px #0009;z-index:50}
+#ctx div{padding:6px 12px;border-radius:4px;cursor:pointer}
+#ctx div:hover{background:var(--sel)}
+#ctx hr{border:0;border-top:1px solid #363d45;margin:4px 2px}
+#ctx .danger{color:var(--red)}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modal.open{display:flex}
+.dialog{background:var(--panel);border:1px solid var(--line);border-radius:10px;width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;box-shadow:0 20px 60px #000c}
+.dialog.wide{width:min(1100px,100%);height:min(780px,100%)}
+.dhead{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);gap:10px}
+.dhead h3{margin:0;font-size:14px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbody{padding:16px;overflow:auto}
+.dfoot{padding:12px 16px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field.span2{grid-column:span 2}.field.span3{grid-column:span 3}.field.span4{grid-column:span 4}
+.field label{font-size:11.5px;color:var(--dim)}
+.field input,.field textarea,.field select{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:5px;padding:6px 8px;font:inherit;width:100%}
+.field input:focus{outline:none;border-color:var(--accent)}
+.hint{font-size:11.5px;color:var(--faint)}
+pre#log{margin:0;padding:12px 14px;font:12px/1.45 var(--mono);white-space:pre-wrap;word-break:break-all;color:#c9d1d9;background:#0c0e10;flex:1;overflow:auto}
+#workersBody{user-select:none}
+.mini{position:relative;width:46px;height:6px;background:#262b30;border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.mini span{position:absolute;inset:0 auto 0 0;background:var(--accent)}
+.mini.load span{background:var(--blue)}
+.hot{color:var(--amber)}.vhot{color:var(--red)}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;margin-bottom:18px}
+.kv div:nth-child(odd){color:var(--dim)}
+.kv div{overflow-wrap:anywhere}
+.dbody h4{margin:0 0 8px;font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);font-weight:600}
+.dbody table{margin-bottom:18px}
+.stats span,header button{white-space:nowrap}
+.sdown{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--dim);white-space:nowrap}
+.sdown label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.sdown.on label:first-child{color:var(--amber)}
+.sdown #sdStatus{color:var(--amber);font-variant-numeric:tabular-nums}
+.app{display:inline-block;font-size:10.5px;font-weight:600;padding:0 5px;border-radius:3px;margin-right:6px;line-height:16px;vertical-align:1px;background:#2b3138;color:var(--dim)}
+.app-houdini{background:#3a2a1c;color:#f0a35e}.app-aftereffects{background:#251f3d;color:#a98bf0}.app-cinema4d{background:#16303d;color:#5cb8e6}
+.appfield{display:none}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#2a3138;border:1px solid #3a424b;padding:9px 14px;border-radius:7px;z-index:60;display:none;max-width:90vw}
+.toast.bad{border-color:var(--red)}
+@media (max-width: 1250px){ .sdown #sdStatus{display:none} }
+@media (max-width: 900px){
+  main{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) minmax(180px,1fr) minmax(180px,1fr);overflow:auto}
+  .jobs{grid-column:1}
+  .ptitle{flex-wrap:wrap}.ptitle input[type=search]{width:140px}
+  .stats{display:none}
+  .grid{grid-template-columns:1fr 1fr}.field.span4{grid-column:span 2}.field.span3{grid-column:span 2}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>Dropfarm</div>
+  <div class="stats">
+    <span>Workers <b id="stWorkers">–</b></span>
+    <span>Rendering <b id="stRendering">–</b></span>
+    <span>Active jobs <b id="stJobs">–</b></span>
+    <span>Queued tasks <b id="stQueued">–</b></span>
+    <span title="Sum of the estimated GPU scores of online workers">Farm score <b id="stScore">–</b></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="sdown" id="sdBox">
+    <label title="Power off the manager machine once every job has finished, but only at night (01:00-06:00, auto_shutdown_window). If the jobs finish during the working day (06:00-20:00, workday_hours) the shutdown is cancelled and this unticks; if they finish in the evening it waits until 01:00. Failed and suspended jobs count as finished. Never shuts down while Houdini, After Effects or Cinema 4D is open on the manager machine."><input type="checkbox" id="sdArmed"> Shut down when done</label>
+    <label title="Also ask idle workers to power off first. A worker stays on if someone is using it or Houdini, After Effects or Cinema 4D is open on it."><input type="checkbox" id="sdWorkers"> Workers too</label>
+    <span id="sdStatus"></span>
+  </div>
+  <span class="conn" id="conn">Connected</span>
+  <button class="primary" id="btnSubmit">Submit job</button>
+</header>
+
+<main>
+  <section class="panel jobs">
+    <div class="ptitle">
+      <h2>Jobs</h2>
+      <input type="search" id="jobFilter" placeholder="Filter jobs…">
+      <label><input type="checkbox" id="hideDone"> Hide completed</label>
+      <div class="spacer"></div>
+      <button data-jobact="suspend" disabled>Suspend</button>
+      <button data-jobact="resume" disabled>Resume</button>
+      <button data-jobact="requeue_failed" disabled>Retry failed</button>
+      <button data-jobact="priority" disabled>Priority…</button>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>ID</th><th>Job</th><th>User</th><th>Status</th><th>Progress</th><th>Pri</th><th>Pool</th><th>Frames</th><th>Chunk</th><th title="Per-frame timeout: a frame running longer than this is stopped and the task requeued (counts as one failed attempt)">Timeout</th><th>Workers</th><th>Errors</th><th>Submitted</th><th>Elapsed</th><th title="Estimated time left, from this job's frames-per-hour so far">ETA</th><th title="Houdini: ROP · After Effects: comp · Cinema 4D: take">Target</th></tr></thead>
+      <tbody id="jobsBody"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="ptitle"><h2>Tasks</h2><span class="sub" id="taskSub">Select a job</span></div>
+    <div class="scroll"><table>
+      <thead><tr><th>#</th><th>Frames</th><th>Status</th><th>Worker</th><th>Progress</th><th>Errors</th><th>Started</th><th>Render time</th><th>Message</th></tr></thead>
+      <tbody id="tasksBody"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="ptitle"><h2>Workers</h2><span class="sub">Double-click for details · right-click for options</span></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Name</th><th>Status</th><th>Job / task</th><th>GPUs</th><th title="Estimated from the GPU models (OctaneBench-style points, RTX 4090 ≈ 1300). A guide, not a measurement.">Est. score</th><th title="Measured from real farm renders: seconds per frame compared with other workers on the same jobs. 100 = farm average, higher is faster.">Speed</th><th>GPU load</th><th>OS</th><th>Pools</th><th title="Apps this worker can render with. Jobs only go to workers that have the job's app.">Apps</th><th>Last seen</th><th>Note</th></tr></thead>
+      <tbody id="workersBody"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<div id="ctx"></div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="submitModal">
+  <div class="dialog">
+    <div class="dhead"><h3 id="submitTitle">Submit job</h3><button data-close>✕</button></div>
+    <div class="dbody">
+      <div class="grid">
+        <div class="field"><label>App</label><select id="fApp"><option value="houdini">Houdini</option><option value="aftereffects">After Effects</option><option value="cinema4d">Cinema 4D</option></select></div>
+        <div class="field span3"><label>Scene file (path inside Dropbox / your shared storage, or a full path)</label>
+          <input id="fHip" placeholder="Projects/shot010/shot010_lighting_v012.hip"></div>
+        <div class="field span2"><label id="fRopLabel">ROP node path</label><input id="fRop" placeholder="/out/Redshift_ROP1"></div>
+        <div class="field span2"><label>Job name (optional)</label><input id="fName"></div>
+        <div class="field span4 appfield" data-apps="aftereffects cinema4d"><label id="fOutLabel">Output path</label><input id="fOut" placeholder="$DROPBOX/Projects/shot010/render/shot010_[#####].png"></div>
+        <div class="field span2 appfield" data-apps="aftereffects"><label>Render settings template (optional)</label><input id="fRS" placeholder="Best Settings"></div>
+        <div class="field span2 appfield" data-apps="aftereffects"><label>Output module template (optional)</label><input id="fOM" placeholder="TIFF Sequence with Alpha"></div>
+        <div class="field appfield" data-apps="aftereffects"><label>Comp start frame</label><input id="fOffset" type="number" value="0"></div>
+        <div class="field"><label>Start</label><input id="fStart" type="number" value="1001"></div>
+        <div class="field"><label>End</label><input id="fEnd" type="number" value="1100"></div>
+        <div class="field"><label>Step</label><input id="fStep" type="number" value="1" min="1"></div>
+        <div class="field"><label>Frames per task (0 = auto)</label><input id="fChunk" type="number" value="0" min="0"></div>
+        <div class="field"><label>Priority (0–100)</label><input id="fPri" type="number" value="50" min="0" max="100"></div>
+        <div class="field"><label>Pool (optional)</label><input id="fPool" placeholder="gpu"></div>
+        <div class="field"><label>Machine limit</label><input id="fLimit" type="number" value="0" min="0"></div>
+        <div class="field"><label>Depends on job IDs</label><input id="fDeps" placeholder="12, 13"></div>
+        <div class="field"><label>Frame timeout (min)</label><input id="fTimeout" type="number" value="0" min="-1"></div>
+        <div class="field"><label>Existing frames</label><select id="fExisting"><option value="overwrite">Overwrite</option><option value="skip">Skip existing</option></select></div>
+        <div class="field span2"><label>Comment</label><input id="fComment"></div>
+        <div class="field span4 hint appfield" data-apps="aftereffects"><div>After Effects: frames are the numbers shown in the comp; “Comp start frame” is the comp's start frame (Composition Settings), which aerender counts from. Image sequences need a frame pattern like <code>[#####]</code> (added if missing). A movie file (.mov, .mp4) can't be split, so it renders as one task on one machine. Paths can start with <code>$DROPBOX</code>, or be relative to the project.</div></div>
+        <div class="field span4 hint appfield" data-apps="cinema4d"><div>Cinema 4D: leave the take blank for the scene's current take, and the output blank to use the path saved in the scene's render settings (Dropfarm can then only check the files if you fill it in).</div></div>
+        <div class="field span4 hint"><div>Submitting from the app is easier: Houdini's Dropfarm menu, the Dropfarm panel in After Effects (Window &gt; Dropfarm Submit), the Dropfarm script in Cinema 4D, or drag the scene onto <i>submit_scene</i>. They snapshot the scene, fill the frame range and check the file is in Dropbox. Frames per task 0 = auto: each task is sized from that machine's measured scene-load and render times (about 15 min of work, smaller near the end), so faster machines get more frames. Use a fixed number for sims or caches that must run in one go. Machine limit 0 = unlimited. Frame timeout 0 = farm default (1 hour), -1 = none; a frame running longer is stopped and its task requeued. Existing frames: Skip existing leaves any frame whose output file is already on disk (from a test, say) and renders only the missing ones.</div></div>
+      </div>
+    </div>
+    <div class="dfoot"><button data-close>Cancel</button><button class="primary" id="doSubmit">Submit</button></div>
+  </div>
+</div>
+
+<div class="modal" id="workerModal">
+  <div class="dialog" style="width:min(760px,100%)">
+    <div class="dhead"><h3 id="wTitle">Worker</h3><button data-close>✕</button></div>
+    <div class="dbody" id="wBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="logModal">
+  <div class="dialog wide">
+    <div class="dhead"><h3 id="logTitle">Task log</h3>
+      <label class="dim" style="font-size:12px;display:flex;gap:5px;align-items:center"><input type="checkbox" id="logFollow" checked> Follow</label>
+      <button id="logRefresh">Refresh</button><button data-close>✕</button></div>
+    <pre id="log"></pre>
+  </div>
+</div>
+
+<script>
+const S = {jobs:[], workers:[], tasks:[], selJob:null, selTask:null, skew:0, logTask:null, detailWorker:null};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now = () => Date.now()/1000 + S.skew;
+
+async function api(path, body){
+  const opt = body === undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const ct = r.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((data && data.error) || r.statusText);
+  return data;
+}
+function toast(msg, bad){ const t=$("toast"); t.textContent=msg; t.className="toast"+(bad?" bad":""); t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", bad?6000:2500); }
+function fmtFrame(f){ return Number.isInteger(f) ? String(f) : String(+(+f).toFixed(3)); }
+function fmtDur(s){ if(s==null||s<0) return ""; s=Math.round(s); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+  return h? `${h}h ${String(m).padStart(2,"0")}m` : m? `${m}m ${String(x).padStart(2,"0")}s` : `${x}s`; }
+function fmtWhen(ts){ if(!ts) return ""; const d=new Date(ts*1000), n=new Date();
+  const t=d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  return d.toDateString()===n.toDateString() ? t : d.toLocaleDateString([], {day:"numeric", month:"short"})+" "+t; }
+function ago(ts){ if(!ts) return "never"; const s=now()-ts; return s<5?"just now": s<90? Math.round(s)+"s ago" : s<5400? Math.round(s/60)+"m ago" : Math.round(s/3600)+"h ago"; }
+const APPS_FALLBACK = {houdini:{label:"Houdini",short:"Houdini",target:"ROP"}, aftereffects:{label:"After Effects",short:"AE",target:"Comp"}, cinema4d:{label:"Cinema 4D",short:"C4D",target:"Take"}};
+function appInfo(a){ return (S.apps||APPS_FALLBACK)[a||"houdini"] || APPS_FALLBACK[a] || {label:a, short:a, target:"Target"}; }
+function appLabel(a){ return appInfo(a).label; }
+function appBadge(a){ a=a||"houdini"; return `<span class="app app-${esc(a)}" title="${esc(appLabel(a))}">${esc(appInfo(a).short)}</span>`; }
+function appsCell(w){
+  const e = Object.entries(w.apps||{});
+  if (!e.length) return "none found";
+  return e.map(([a,v])=>`<span title="${esc(appLabel(a))} ${esc(v.join(", "))}">${appBadge(a)}<span class="mono">${esc(v[0]||"")}</span></span>`).join(" ");
+}
+function pill(status){ return `<span class="pill s-${esc(status)}">${esc(status)}</span>`; }
+function bar(done,total,status){
+  const pct = total? Math.min(100, done/total*100) : 0;
+  const cls = status==="completed"?"done": status==="failed"?"err":"";
+  return `<span class="bar ${cls}"><span style="width:${pct}%"></span><em>${Math.round(pct)}%  ·  ${done}/${total}</em></span>`;
+}
+
+async function refresh(){
+  try{
+    const st = await api("/api/state");
+    S.skew = st.server_time - Date.now()/1000;
+    S.jobs = st.jobs; S.workers = st.workers; if (st.apps) S.apps = st.apps;
+    if (S.selJob && !S.jobs.find(j=>j.id===S.selJob)) { S.selJob=null; S.selTask=null; }
+    S.tasks = S.selJob ? await api(`/api/jobs/${S.selJob}/tasks`) : [];
+    $("stWorkers").textContent = `${st.stats.workers_online}/${st.stats.workers_total}`;
+    $("stRendering").textContent = st.stats.workers_rendering;
+    $("stJobs").textContent = st.stats.jobs_active;
+    $("stQueued").textContent = st.stats.tasks_queued;
+    renderShutdown(st.shutdown);
+    const farmScore = S.workers.filter(w=>w.status!=="offline").reduce((a,w)=>a+(w.est_score||0),0);
+    $("stScore").textContent = farmScore ? farmScore.toLocaleString() : "–";
+    $("conn").textContent = "Connected · v"+st.version; $("conn").classList.remove("down");
+    render();
+  }catch(e){ $("conn").textContent="Manager unreachable"; $("conn").classList.add("down"); }
+}
+
+function render(){ renderJobs(); renderTasks(); renderWorkers(); updateButtons(); if (S.detailWorker) renderWorkerDetail(); }
+
+// Time left for a job, from its real throughput so far: frames done / time since it started.
+// Covers however many machines are on it, and partly-rendered chunks count frame by frame.
+function eta(j){
+  if (j.status==="completed") return `<span class="dim">done</span>`;
+  if (!["rendering","queued"].includes(j.status) || !j.started_at) return `<span class="dim">—</span>`;
+  const left = j.frames_total - j.frames_done, spent = now() - j.started_at;
+  if (j.frames_done < 1 || spent < 1) return `<span class="dim">estimating…</span>`;
+  const secs = left / (j.frames_done / spent), finish = fmtWhen(now() + secs);
+  return `<span title="${j.frames_done} frames in ${fmtDur(spent)} → ${(j.frames_done/spent*3600).toFixed(1)} frames/hour. Finishes around ${finish}">${fmtDur(secs)} <span class="dim">· ${finish}</span></span>`;
+}
+
+function fmtMins(m){ return m>=60 && m%60===0 ? (m/60)+"h" : (+m.toFixed(1))+"m"; }
+function timeoutCell(j){
+  if (j.timeout_effective===undefined) return `<span class="dim" title="Restart the manager to enable timeouts">—</span>`;
+  if (!j.timeout_effective) return `<span class="dim">off</span>`;
+  return j.timeout_minutes>0 ? fmtMins(j.timeout_effective) : `<span class="dim" title="Farm default (frame_timeout_minutes in dropfarm.json)">${fmtMins(j.timeout_effective)}</span>`;
+}
+function renderJobs(){
+  const f = $("jobFilter").value.trim().toLowerCase(), hide = $("hideDone").checked;
+  const rows = S.jobs.filter(j => (!hide || j.status!=="completed") &&
+    (!f || [j.id,j.name,j.user,j.rop,j.pool,j.hip_rel,j.status,appLabel(j.app)].join(" ").toLowerCase().includes(f)));
+  if (!rows.length) { $("jobsBody").innerHTML = `<tr><td colspan="16" class="empty">${S.jobs.length? "No jobs match the filter" : "No jobs yet — submit one from Houdini, After Effects or Cinema 4D, or with “Submit job”."}</td></tr>`; return; }
+  $("jobsBody").innerHTML = rows.map(j => {
+    const end = j.completed_at || ((j.status==="failed"||j.status==="suspended") && j.last_task_end) || now();
+    const elapsed = j.started_at ? end - j.started_at : null;
+    const st = j.status==="pending" ? `${pill("pending")} <span class="dim">waits on ${j.waiting_on.join(", ")}</span>` : pill(j.status);
+    return `<tr data-job="${j.id}" class="${j.id===S.selJob?"sel":""}" title="${esc(j.hip_rel)}">
+      <td class="num">${j.id}</td><td>${appBadge(j.app)}${esc(j.name)}${j.existing_frames==="skip"?` <span class="dim" title="Skip existing: frames already on disk are not rendered${j.frames_skipped?` (${j.frames_skipped} skipped so far)`:""}">· skip existing</span>`:""}</td><td>${esc(j.user)}</td><td>${st}</td>
+      <td>${bar(j.frames_done, j.frames_total, j.status)}</td>
+      <td class="num">${j.priority}</td><td>${esc(j.pool||"—")}</td>
+      <td class="mono">${fmtFrame(j.frame_start)}-${fmtFrame(j.frame_end)}${j.frame_step!=1?" ×"+fmtFrame(j.frame_step):""}</td>
+      <td class="num">${j.chunk_size ? j.chunk_size : `<span class="dim" title="Auto-sized: each task is sized from that machine's measured load and render times">auto</span>`}</td><td class="num">${timeoutCell(j)}</td><td class="num">${j.tasks_rendering||""}${j.machine_limit?` <span class="dim">/ ${j.machine_limit}</span>`:""}</td>
+      <td class="num ${j.errors?"err":""}">${j.errors||""}</td>
+      <td>${fmtWhen(j.submitted_at)}</td><td>${fmtDur(elapsed)}</td><td>${eta(j)}</td><td class="mono dim" title="${esc(appInfo(j.app).target)}${j.app_args&&j.app_args.output?" → "+esc(j.app_args.output):""}">${esc(j.rop||"—")}</td></tr>`;
+  }).join("");
+}
+
+function renderTasks(){
+  const job = S.jobs.find(j=>j.id===S.selJob);
+  $("taskSub").textContent = job ? `Job ${job.id} · ${job.name}` : "Select a job";
+  if (!job) { $("tasksBody").innerHTML = `<tr><td colspan="9" class="empty">Select a job to see its tasks</td></tr>`; return; }
+  $("tasksBody").innerHTML = S.tasks.map(t => {
+    const rt = t.started_at && t.status!=="queued" ? (t.completed_at && t.status!=="rendering" ? t.completed_at : now()) - t.started_at : null;
+    const fr = t.frame_start===t.frame_end ? fmtFrame(t.frame_start) : `${fmtFrame(t.frame_start)}-${fmtFrame(t.frame_end)}`;
+    return `<tr data-task="${t.id}" class="${t.id===S.selTask?"sel":""}" title="Double-click for log">
+      <td class="num">${t.idx}</td><td class="mono">${fr}</td><td>${pill(t.status)}</td><td>${esc(t.worker||"")}</td>
+      <td>${t.status==="rendering"||t.status==="completed" ? bar(t.status==="completed"?t.frame_count:t.frames_done, t.frame_count, t.status) : ""}</td>
+      <td class="num ${t.errors?"err":""}">${t.errors||""}</td><td>${fmtWhen(t.started_at)}</td><td>${fmtDur(rt)}</td>
+      <td class="${t.error?"err":"dim"}" title="${esc(t.error||"")}">${esc(t.error || (t.skipped_frames && t.status!=="queued" ? `${t.skipped_frames} of ${t.frame_count} already on disk, skipped` : ""))}</td></tr>`;
+  }).join("");
+}
+
+// ---------------------------------------------------------------- worker hardware
+const NO_HW = "Restart this worker (and the manager) to report hardware";
+function gpuSummary(w){
+  const g = (w.hardware||{}).gpus;
+  if (!g) return `<span class="dim" title="${NO_HW}">—</span>`;
+  if (!g.length) return `<span class="dim">no GPU found</span>`;
+  const groups = {};
+  g.forEach(x => { const k = x.name + "|" + (x.vram_gb||""); groups[k] = groups[k] || {n:0, x}; groups[k].n++; });
+  const txt = Object.values(groups).map(({n,x}) => `${n>1?n+"× ":""}${esc(x.name)}${x.vram_gb?` <span class="dim">${fmtGB(x.vram_gb)}${x.unified?" shared":""}</span>`:""}`).join(" + ");
+  return `<span title="${esc(g.map((x,i)=>`GPU ${i}: ${x.name}${x.vram_gb?" · "+fmtGB(x.vram_gb):""}`).join("\n"))}">${txt}</span>`;
+}
+function fmtGB(v){ return v==null ? "" : (v>=10 ? Math.round(v) : +(+v).toFixed(1)) + " GB"; }
+function tempCls(t){ return t>=85 ? "vhot" : t>=78 ? "hot" : ""; }
+function gpuLoad(w){
+  const g = ((w.hardware||{}).gpus||[]).filter(x=>x.util!=null);
+  if (!g.length || w.status==="offline") return `<span class="dim">—</span>`;
+  const util = Math.round(g.reduce((a,x)=>a+x.util,0)/g.length), temp = Math.max(...g.map(x=>x.temp||0));
+  const tip = g.map((x,i)=>`GPU ${i}: ${Math.round(x.util)}% · ${x.temp??"?"}°C · ${fmtGB(x.mem_used_gb)} / ${fmtGB(x.vram_gb)} used${x.power!=null?" · "+Math.round(x.power)+" W":""}`).join("\n");
+  return `<span title="${esc(tip)}"><span class="mini load"><span style="width:${util}%"></span></span>${util}%${temp?` <span class="${tempCls(temp)||"dim"}">${temp}°C</span>`:""}</span>`;
+}
+function scoreCell(w, max){
+  if (!w.est_score) return (w.hardware||{}).gpus ? `<span class="dim" title="GPU model not in the score table (hardware.py)">?</span>` : `<span class="dim" title="${NO_HW}">—</span>`;
+  return `<span class="mini"><span style="width:${Math.round(w.est_score/max*100)}%"></span></span>${w.est_score.toLocaleString()}`;
+}
+function speedCell(w){
+  const m = w.measured||{};
+  if (m.speed==null) return `<span class="dim" title="${m.frames ? `${m.frames} frames rendered (${m.sec_per_frame}s/frame), but no job shared with another worker yet` : "No finished renders in the last 30 days"}">—</span>`;
+  const cls = m.speed>=110 ? "" : m.speed<=90 ? "dim" : "";
+  return `<span class="${cls}" title="${m.speed} = ${m.speed>=100? (m.speed/100).toFixed(2)+"× the farm average" : Math.round(100-m.speed)+"% slower than the farm average"}\nFrom ${m.frames} frames on ${m.shared_jobs} shared job(s), ${m.sec_per_frame}s/frame overall">${m.speed}</span>`;
+}
+
+function renderWorkers(){
+  if (!S.workers.length) { $("workersBody").innerHTML = `<tr><td colspan="12" class="empty">No workers yet — run the worker on each render node.</td></tr>`; return; }
+  const max = Math.max(1, ...S.workers.map(w=>w.est_score||0));
+  $("workersBody").innerHTML = S.workers.map(w => `<tr data-worker="${esc(w.name)}">
+    <td><b>${esc(w.name)}</b> <span class="dim">${esc(w.ip||"")}</span></td><td>${pill(w.display_status)}</td>
+    <td>${w.job_id ? `<a href="#" data-gojob="${w.job_id}" style="color:var(--blue)">Job ${w.job_id}</a> · task ${w.task_idx}` : ""}</td>
+    <td>${gpuSummary(w)}</td><td class="num">${scoreCell(w, max)}</td><td class="num">${speedCell(w)}</td><td>${gpuLoad(w)}</td>
+    <td>${esc(w.os)}</td><td>${esc(w.pools||"—")}</td><td class="dim">${appsCell(w)}</td>
+    <td>${ago(w.last_seen)}</td><td class="dim" title="${esc(w.note)}">${esc(w.note||"")}</td></tr>`).join("");
+}
+
+function openWorker(name){ S.detailWorker = name; renderWorkerDetail(); openModal("workerModal"); }
+function renderWorkerDetail(){
+  const w = S.workers.find(x=>x.name===S.detailWorker);
+  if (!w) { $("wBody").innerHTML = `<div class="empty">Worker no longer in the list</div>`; return; }
+  const hw = w.hardware||{}, g = hw.gpus, m = w.measured||{};
+  const roots = (()=>{ try{ return Object.entries(JSON.parse(w.dropbox_roots||"{}")).map(([a,p])=>`${p} (${a})`).join("<br>"); }catch(e){ return esc(w.dropbox_root||""); } })();
+  $("wTitle").innerHTML = `${esc(w.name)} ${pill(w.display_status)}`;
+  const row = (k,v) => `<div>${k}</div><div>${v||`<span class="dim">—</span>`}</div>`;
+  let html = `<div class="kv">
+    ${row("Host / IP", `${esc(w.host||"")} <span class="dim">${esc(w.ip||"")}</span>`)}
+    ${row("OS", esc(w.os))}
+    ${row("CPU", hw.cpu ? `${esc(hw.cpu)} <span class="dim">· ${hw.cpu_threads||w.cpu_count} threads</span>` : (w.cpu_count? w.cpu_count+" threads":""))}
+    ${row("RAM", hw.ram_gb ? hw.ram_gb+" GB" : "")}
+    ${row("GPU driver", esc(hw.driver||""))}
+    ${row("Apps", Object.entries(w.apps||{}).map(([a,v])=>`${appBadge(a)}${esc(v.join(", "))}`).join("<br>"))}
+    ${row("Storage", roots)}
+    ${row("Pools", esc(w.pools||""))}
+    ${row("Dropfarm", esc(w.version||""))}
+    ${row("Last seen", ago(w.last_seen))}
+  </div>`;
+  if (!g) html += `<div class="hint" style="margin-bottom:18px">${NO_HW}.</div>`;
+  else {
+    html += `<h4>GPUs (${g.length})</h4><table><thead><tr><th>#</th><th>Model</th><th>VRAM</th><th>Load</th><th>Temp</th><th>Memory used</th><th>Power</th><th>Est. score</th></tr></thead><tbody>` +
+      (g.length ? g.map((x,i)=>`<tr><td class="num">${i}</td><td>${esc(x.name)}${x.cores?` <span class="dim">${x.cores}-core</span>`:""}</td>
+        <td>${fmtGB(x.vram_gb)}${x.unified?` <span class="dim">shared</span>`:""}</td>
+        <td>${x.util!=null?`<span class="mini load"><span style="width:${x.util}%"></span></span>${Math.round(x.util)}%`:"—"}</td>
+        <td class="${tempCls(x.temp)}">${x.temp!=null?x.temp+"°C":"—"}</td>
+        <td>${x.mem_used_gb!=null?`${fmtGB(x.mem_used_gb)} / ${fmtGB(x.vram_gb)}`:"—"}</td>
+        <td>${x.power!=null?Math.round(x.power)+" W":"—"}</td><td class="num">${x.score?x.score.toLocaleString():"—"}</td></tr>`).join("")
+       : `<tr><td colspan="8" class="dim">No GPU found</td></tr>`) + `</tbody></table>`;
+  }
+  html += `<h4>Benchmark</h4><div class="kv">
+    ${row("Est. score", w.est_score ? `<b>${w.est_score.toLocaleString()}</b> <span class="dim">from the GPU model${g&&g.length>1?"s (extra cards count at 92%)":""} — RTX 4090 ≈ 1300</span>` : "")}
+    ${row("Measured speed", m.speed!=null ? `<b>${m.speed}</b> <span class="dim">· 100 = farm average, from ${m.shared_jobs} job(s) shared with other workers</span>` : `<span class="dim">needs a job rendered alongside another worker</span>`)}
+    ${row("Last 30 days", m.frames ? `${m.frames.toLocaleString()} frames · ${m.sec_per_frame}s per frame on average` : "")}
+  </div>`;
+  $("wBody").innerHTML = html;
+}
+
+function updateButtons(){
+  const j = S.jobs.find(x=>x.id===S.selJob);
+  document.querySelectorAll("[data-jobact]").forEach(b => {
+    const a=b.dataset.jobact;
+    b.disabled = !j || (a==="suspend" && (j.status==="suspended"||j.status==="completed")) || (a==="resume" && j.status!=="suspended") || (a==="requeue_failed" && !j.tasks_failed);
+  });
+}
+
+// ---------------------------------------------------------------- actions
+let sdBusy = false;
+function renderShutdown(sd){
+  if (!sd) return;
+  S.shutdown = sd;
+  if (!sdBusy){ $("sdArmed").checked = sd.armed; $("sdWorkers").checked = sd.workers; }
+  $("sdBox").classList.toggle("on", sd.armed);
+  let txt = sd.armed || sd.status.startsWith("Shut") ? sd.status : "";
+  if (sd.armed && sd.at) txt += ` in ${fmtDur(Math.max(0, sd.at - now()))}`;
+  $("sdStatus").textContent = txt;
+  $("sdBox").title = txt;   // the status is hidden on narrow screens
+}
+async function setShutdown(body){
+  sdBusy = true;
+  try{ renderShutdown(await api("/api/shutdown", body)); }
+  catch(e){ toast(e.message, true); }
+  finally{ sdBusy = false; }
+}
+$("sdArmed").addEventListener("change", e => {
+  setShutdown({armed: e.target.checked});
+  if (e.target.checked){
+    const sd = S.shutdown || {};
+    toast(`The manager will shut down once all jobs finish, between ${(sd.window||"01:00-06:00").replace("-", " and ")}. Finishing during the working day cancels it.`);
+  }
+});
+$("sdWorkers").addEventListener("change", e => setShutdown({workers: e.target.checked}));
+setInterval(() => { if (S.shutdown) renderShutdown(S.shutdown); }, 1000);
+
+async function jobAction(id, action, extra={}){
+  if (action==="delete" && !confirm(`Delete job ${id}? This removes its tasks and logs (rendered frames are kept).`)) return;
+  if (action==="requeue" && !confirm(S.jobs.find(x=>x.id===id)?.existing_frames==="skip" ? `Requeue every task of job ${id}? This job skips existing frames, so only frames missing from disk will render.` : `Requeue every task of job ${id}? Completed frames will render again.`)) return;
+  if (action==="existing"){ const j=S.jobs.find(x=>x.id===id); action="update"; extra={existing_frames: j.existing_frames==="skip" ? "overwrite" : "skip"}; }
+  if (action==="priority"){ const j=S.jobs.find(x=>x.id===id); const v=prompt("Priority (0–100, higher renders first)", j.priority); if(v===null) return; action="update"; extra={priority:+v}; }
+  if (action==="pool"){ const j=S.jobs.find(x=>x.id===id); const v=prompt("Pool (empty = any worker)", j.pool||""); if(v===null) return; action="update"; extra={pool:v}; }
+  if (action==="limit"){ const j=S.jobs.find(x=>x.id===id); const v=prompt("Max workers on this job at once (0 = unlimited)", j.machine_limit); if(v===null) return; action="update"; extra={machine_limit:+v}; }
+  if (action==="deps"){ const j=S.jobs.find(x=>x.id===id); const v=prompt("Wait for these job IDs to finish first (comma separated)", j.depends_on||""); if(v===null) return; action="update"; extra={depends_on:v}; }
+  if (action==="timeout"){ const j=S.jobs.find(x=>x.id===id); const v=prompt("Frame timeout in minutes. A frame running longer than this is stopped and the task requeued.\n0 = farm default, -1 = no timeout", j.timeout_minutes||0); if(v===null||v.trim()==="") return; if(isNaN(+v)){ toast("Enter a number of minutes", true); return; } action="update"; extra={timeout_minutes:+v}; }
+  if (action==="rename"){ const j=S.jobs.find(x=>x.id===id); const v=prompt("Job name", j.name); if(!v) return; action="update"; extra={name:v}; }
+  try{ await api(`/api/jobs/${id}/action`, {action, ...extra}); if(action==="delete" && S.selJob===id) S.selJob=null; refresh(); }catch(e){ toast(e.message, true); }
+}
+async function taskAction(id, action){ try{ await api(`/api/tasks/${id}/action`, {action}); refresh(); }catch(e){ toast(e.message, true); } }
+async function workerAction(name, action){
+  let extra={};
+  if (action==="delete" && !confirm(`Remove ${name} from the farm list? It re-registers next time its worker starts.`)) return;
+  if (action==="set_pools"){ const w=S.workers.find(x=>x.name===name); const v=prompt("Pools for this worker (comma separated, e.g. gpu, fast)", w.pools||""); if(v===null) return; extra={pools:v}; }
+  try{ await api(`/api/workers/${encodeURIComponent(name)}/action`, {action, ...extra}); refresh(); }catch(e){ toast(e.message, true); }
+}
+
+// ---------------------------------------------------------------- context menu
+function showMenu(x, y, items){
+  const m=$("ctx");
+  m.innerHTML = items.map((it,i)=> it==="-" ? "<hr>" : `<div data-i="${i}" class="${it.danger?"danger":""}">${esc(it.label)}</div>`).join("");
+  m.style.display="block";
+  const r=m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth-r.width-6)+"px"; m.style.top = Math.min(y, innerHeight-r.height-6)+"px";
+  m.onclick = e => { const i=e.target.dataset.i; if(i!==undefined){ hideMenu(); items[i].fn(); } };
+}
+function hideMenu(){ $("ctx").style.display="none"; }
+document.addEventListener("click", e => { if(!$("ctx").contains(e.target)) hideMenu(); });
+document.addEventListener("keydown", e => { if(e.key==="Escape"){ hideMenu(); document.querySelectorAll(".modal.open").forEach(m=>closeModal(m)); } });
+
+$("jobsBody").addEventListener("click", e => { const tr=e.target.closest("tr[data-job]"); if(!tr) return; S.selJob=+tr.dataset.job; S.selTask=null; S.tasks=[]; render(); refresh(); });
+$("jobsBody").addEventListener("contextmenu", e => {
+  const tr=e.target.closest("tr[data-job]"); if(!tr) return; e.preventDefault();
+  const id=+tr.dataset.job, j=S.jobs.find(x=>x.id===id); S.selJob=id; render(); refresh();
+  showMenu(e.clientX, e.clientY, [
+    j.status==="suspended" ? {label:"Resume job", fn:()=>jobAction(id,"resume")} : {label:"Suspend job", fn:()=>jobAction(id,"suspend")},
+    {label:"Requeue failed tasks", fn:()=>jobAction(id,"requeue_failed")},
+    {label:"Requeue whole job", fn:()=>jobAction(id,"requeue")},
+    "-",
+    {label:`Set priority… (${j.priority})`, fn:()=>jobAction(id,"priority")},
+    {label:`Set pool… (${j.pool||"any"})`, fn:()=>jobAction(id,"pool")},
+    {label:`Set machine limit… (${j.machine_limit||"none"})`, fn:()=>jobAction(id,"limit")},
+    {label:"Set dependencies…", fn:()=>jobAction(id,"deps")},
+    {label:`Set frame timeout… (${j.timeout_effective===undefined?"needs manager restart":j.timeout_effective?fmtMins(j.timeout_effective)+(j.timeout_minutes>0?"":" default"):"off"})`, fn:()=>jobAction(id,"timeout")},
+    {label: j.existing_frames==="skip" ? "Existing frames: skip → switch to overwrite" : "Existing frames: overwrite → switch to skip", fn:()=>jobAction(id,"existing")},
+    {label:"Rename…", fn:()=>jobAction(id,"rename")},
+    {label:"Copy scene path", fn:()=>{ navigator.clipboard?.writeText(j.original_hip_rel||j.hip_rel); toast("Copied "+(j.original_hip_rel||j.hip_rel)); }},
+    {label:"Resubmit as new job", fn:()=>openSubmit(j)},
+    "-",
+    {label:"Delete job", danger:true, fn:()=>jobAction(id,"delete")},
+  ]);
+});
+// Rows are re-rendered every refresh, so detect double-clicks by task id rather than the dblclick event.
+let lastTaskClick = {id:null, t:0};
+$("tasksBody").addEventListener("click", e => {
+  const tr=e.target.closest("tr[data-task]"); if(!tr) return;
+  const id=+tr.dataset.task, t=Date.now();
+  if (lastTaskClick.id===id && t-lastTaskClick.t < 450) { lastTaskClick={id:null,t:0}; openLog(id); return; }
+  lastTaskClick={id, t}; S.selTask=id;
+  document.querySelectorAll("#tasksBody tr").forEach(r => r.classList.toggle("sel", +r.dataset.task===id));
+});
+$("tasksBody").addEventListener("contextmenu", e => {
+  const tr=e.target.closest("tr[data-task]"); if(!tr) return; e.preventDefault();
+  const id=+tr.dataset.task; S.selTask=id; renderTasks();
+  showMenu(e.clientX, e.clientY, [
+    {label:"View log", fn:()=>openLog(id)},
+    {label:"Requeue task", fn:()=>taskAction(id,"requeue")},
+    {label:"Mark complete", fn:()=>taskAction(id,"complete")},
+  ]);
+});
+let lastWorkerClick = {name:null, t:0};
+$("workersBody").addEventListener("click", e => {
+  const a=e.target.closest("[data-gojob]"); if(a){ e.preventDefault(); S.selJob=+a.dataset.gojob; refresh(); return; }
+  const tr=e.target.closest("tr[data-worker]"); if(!tr) return;
+  const name=tr.dataset.worker, t=Date.now();
+  if (lastWorkerClick.name===name && t-lastWorkerClick.t < 450) { lastWorkerClick={name:null,t:0}; openWorker(name); return; }
+  lastWorkerClick={name, t};
+});
+$("workersBody").addEventListener("contextmenu", e => {
+  const tr=e.target.closest("tr[data-worker]"); if(!tr) return; e.preventDefault();
+  const name=tr.dataset.worker, w=S.workers.find(x=>x.name===name);
+  showMenu(e.clientX, e.clientY, [
+    {label:"Details…", fn:()=>openWorker(name)},
+    "-",
+    w.enabled ? {label:"Disable (finish current task, take no more)", fn:()=>workerAction(name,"disable")} : {label:"Enable", fn:()=>workerAction(name,"enable")},
+    {label:"Set pools…", fn:()=>workerAction(name,"set_pools")},
+    ...(w.task_id ? [{label:"View current task log", fn:()=>openLog(w.task_id)}] : []),
+    {label:`Storage: ${w.dropbox_root||"not found"}`, fn:()=>{}},
+    "-",
+    {label:"Remove from list", danger:true, fn:()=>workerAction(name,"delete")},
+  ]);
+});
+document.querySelectorAll("[data-jobact]").forEach(b => b.onclick = () => S.selJob && jobAction(S.selJob, b.dataset.jobact));
+$("jobFilter").oninput = renderJobs;
+$("hideDone").onchange = () => { try{ localStorage.setItem("df_hideDone", $("hideDone").checked?"1":""); }catch(e){} renderJobs(); };
+try{ $("hideDone").checked = localStorage.getItem("df_hideDone")==="1"; }catch(e){}
+
+// ---------------------------------------------------------------- modals
+function openModal(id){ $(id).classList.add("open"); }
+function closeModal(m){ m.classList.remove("open"); if(m.id==="logModal") S.logTask=null; if(m.id==="workerModal") S.detailWorker=null; }
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeModal(b.closest(".modal")));
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("mousedown", e => { if(e.target===m) closeModal(m); }));
+
+const ROP_HINT = {houdini:["ROP node path","/out/Redshift_ROP1","Projects/shot010/shot010_lighting_v012.hip"],
+  aftereffects:["Comp name","Main comp","Projects/shot010/shot010_comp_v003.aep"],
+  cinema4d:["Take (blank = current take)","Main","Projects/shot010/shot010_v007.c4d"]};
+function syncSubmitApp(){
+  const a = $("fApp").value, h = ROP_HINT[a];
+  $("fRopLabel").textContent = h[0]; $("fRop").placeholder = h[1]; $("fHip").placeholder = h[2];
+  $("fOutLabel").textContent = a==="cinema4d" ? "Output path (optional — overrides the scene's save path)" : "Output path";
+  $("fOut").placeholder = a==="cinema4d" ? "$DROPBOX/Projects/shot010/render/shot010_" : "$DROPBOX/Projects/shot010/render/shot010_[#####].png";
+  document.querySelectorAll("#submitModal .appfield").forEach(el => el.style.display = el.dataset.apps.split(" ").includes(a) ? "flex" : "none");
+  $("submitTitle").textContent = `Submit ${appLabel(a)} job`;
+}
+$("fApp").onchange = syncSubmitApp;
+$("fHip").addEventListener("change", () => {
+  const ext = ($("fHip").value.trim().toLowerCase().match(/\.[a-z0-9]+$/)||[""])[0];
+  const a = {".aep":"aftereffects",".aepx":"aftereffects",".c4d":"cinema4d",".hip":"houdini",".hipnc":"houdini",".hiplc":"houdini"}[ext];
+  if (a && a!==$("fApp").value){ $("fApp").value=a; syncSubmitApp(); }
+});
+function openSubmit(j){
+  if (j){ const aa=j.app_args||{}; $("fApp").value=j.app||"houdini"; $("fOut").value=aa.output||""; $("fRS").value=aa.rs_template||""; $("fOM").value=aa.om_template||""; $("fOffset").value=aa.frame_offset||0;
+    $("fHip").value=j.original_hip_rel||j.hip_rel; $("fRop").value=j.rop; $("fName").value=j.name; $("fStart").value=fmtFrame(j.frame_start);
+    $("fEnd").value=fmtFrame(j.frame_end); $("fStep").value=fmtFrame(j.frame_step); $("fChunk").value=j.chunk_size; $("fPri").value=j.priority; $("fPool").value=j.pool||""; $("fLimit").value=j.machine_limit||0; $("fTimeout").value=j.timeout_minutes||0; $("fExisting").value=j.existing_frames==="skip"?"skip":"overwrite"; }
+  syncSubmitApp(); openModal("submitModal"); $("fHip").focus();
+}
+$("btnSubmit").onclick = () => openSubmit();
+$("doSubmit").onclick = async () => {
+  try{
+    const app = $("fApp").value, app_args = {};
+    if (app!=="houdini" && $("fOut").value.trim()) app_args.output = $("fOut").value.trim();
+    if (app==="aftereffects"){ if($("fRS").value.trim()) app_args.rs_template=$("fRS").value.trim(); if($("fOM").value.trim()) app_args.om_template=$("fOM").value.trim(); app_args.frame_offset = +$("fOffset").value||0; }
+    const r = await api("/api/jobs", {app, app_args, hip:$("fHip").value, rop:$("fRop").value, name:$("fName").value, frame_start:$("fStart").value,
+      frame_end:$("fEnd").value, frame_step:$("fStep").value, chunk_size:$("fChunk").value, priority:$("fPri").value,
+      pool:$("fPool").value, machine_limit:$("fLimit").value, depends_on:$("fDeps").value, timeout_minutes:$("fTimeout").value, existing_frames:$("fExisting").value, comment:$("fComment").value, user:"web"});
+    closeModal($("submitModal")); toast(`Job ${r.job_id} submitted`); S.selJob=r.job_id; refresh();
+  }catch(e){ toast(e.message, true); }
+};
+
+async function openLog(taskId){
+  S.logTask = taskId; const t = S.tasks.find(x=>x.id===taskId);
+  $("logTitle").textContent = t ? `Job ${t.job_id} · task ${t.idx} · ${t.frame_start===t.frame_end ? "frame "+fmtFrame(t.frame_start) : "frames "+fmtFrame(t.frame_start)+"-"+fmtFrame(t.frame_end)}` : `Task ${taskId}`;
+  $("log").textContent = "Loading…"; openModal("logModal"); await loadLog();
+}
+async function loadLog(){
+  if (!S.logTask) return;
+  try{
+    const txt = await api(`/api/tasks/${S.logTask}/log`); const pre=$("log");
+    const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+    if (pre.textContent !== txt){ pre.textContent = txt; if ($("logFollow").checked && (atBottom || pre._first!==S.logTask)) pre.scrollTop = pre.scrollHeight; pre._first=S.logTask; }
+  }catch(e){ $("log").textContent = "Could not load log: "+e.message; }
+}
+$("logRefresh").onclick = loadLog;
+
+refresh();
+setInterval(refresh, 2000);
+setInterval(() => { if (S.logTask) loadLog(); }, 3000);
+</script>
+</body>
+</html>

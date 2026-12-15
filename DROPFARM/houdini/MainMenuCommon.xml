@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mainMenu>
+  <menuBar>
+    <subMenu id="dropfarm_menu">
+      <label>Dropfarm</label>
+      <insertAfter>help_menu</insertAfter>
+      <scriptItem id="dropfarm_submit">
+        <label>Submit ROP to Farm...</label>
+        <scriptCode><![CDATA[
+import dropfarm_submit
+dropfarm_submit.submit()
+]]></scriptCode>
+      </scriptItem>
+      <scriptItem id="dropfarm_monitor">
+        <label>Open Farm Monitor</label>
+        <scriptCode><![CDATA[
+import dropfarm_submit
+dropfarm_submit.open_monitor()
+]]></scriptCode>
+      </scriptItem>
+    </subMenu>
+  </menuBar>
+</mainMenu>

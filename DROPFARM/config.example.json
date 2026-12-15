@@ -1,0 +1,15 @@
+{
+  "_comment": "Copy to ~/.dropfarm/config.json (Windows: C:\\Users\\<you>\\.dropfarm\\config.json) for per-machine settings. Delete any line you don't need.",
+  "worker_name": "gpu-box-01",
+  "worker_pools": [
+    "gpu"
+  ],
+  "dropbox_root": "D:/Dropbox",
+  "hython": "C:/Program Files/Side Effects Software/Houdini 20.5.410/bin/hython.exe",
+  "aerender": "C:/Program Files/Adobe/Adobe After Effects 2025/Support Files/aerender.exe",
+  "c4d_commandline": "C:/Program Files/Maxon Cinema 4D 2026/Commandline.exe",
+  "disabled_apps": [
+    "cinema4d"
+  ],
+  "auto_shutdown": false
+}
